@@ -16,9 +16,10 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { BrandLogo } from "@/components/ui/brand-logo";
+import { WhatsAppDoodleBackground } from "@/components/ui/whatsapp-doodle-bg";
 import { enableDemoMode } from "@/lib/auth/demo";
 import { withBasePath } from "@/lib/base-path";
-import { Eye } from "lucide-react";
+import { Eye, Lock, Mail } from "lucide-react";
 
 // `useSearchParams` opts the component out of static prerendering
 // unless it sits under a Suspense boundary. We split the form into
@@ -83,71 +84,79 @@ function LoginPageInner() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <Card className="w-full max-w-md border-border bg-card">
-        <CardHeader className="items-center text-center">
-          <div className="mb-3 flex items-center justify-center">
-            <BrandLogo size="lg" priority={true} />
+    <div className="relative flex min-h-screen items-center justify-center px-4 py-10">
+      <WhatsAppDoodleBackground />
+
+      <Card className="relative z-10 w-full max-w-md rounded-2xl border-border/80 bg-card/95 shadow-xl backdrop-blur-md">
+        <CardHeader className="items-center space-y-1.5 pb-4 text-center">
+          <div className="mb-2 flex items-center justify-center">
+            <BrandLogo size="xl" priority={true} />
           </div>
-          <CardTitle className="text-xl font-bold text-foreground">
+          <CardTitle className="text-2xl font-bold tracking-tight text-foreground">
             {inviteToken ? t('titleAccept') : "Welcome to SAAMPARK"}
           </CardTitle>
-          <CardDescription className="text-muted-foreground">
+          <CardDescription className="text-sm text-muted-foreground">
             {inviteToken
               ? t('descAccept')
               : "Sign in to your SAAMPARK WhatsApp Panel"}
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="pb-7">
           <form onSubmit={handleLogin} className="flex flex-col gap-4">
             {error && (
-              <div className="rounded-lg border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-400">
+              <div className="rounded-lg border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-500 dark:text-red-400">
                 {error}
               </div>
             )}
 
             <div className="flex flex-col gap-2">
-              <Label htmlFor="email" className="text-muted-foreground">
+              <Label htmlFor="email" className="text-sm font-medium text-foreground">
                 {t('emailLabel')}
               </Label>
-              <Input
-                id="email"
-                type="email"
-                placeholder={t('emailPlaceholder')}
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                className="border-border bg-muted text-foreground placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-primary/20"
-              />
+              <div className="relative">
+                <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  id="email"
+                  type="email"
+                  placeholder={t('emailPlaceholder')}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                  className="h-10 border-input bg-background pl-9 text-foreground placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-primary/20"
+                />
+              </div>
             </div>
 
             <div className="flex flex-col gap-2">
               <div className="flex items-center justify-between">
-                <Label htmlFor="password" className="text-muted-foreground">
+                <Label htmlFor="password" className="text-sm font-medium text-foreground">
                   {t('passwordLabel')}
                 </Label>
                 <Link
                   href="/forgot-password"
-                  className="text-sm text-primary hover:text-primary/80"
+                  className="text-xs font-medium text-primary hover:text-primary/80"
                 >
                   {t('forgotPassword')}
                 </Link>
               </div>
-              <Input
-                id="password"
-                type="password"
-                placeholder={t('passwordPlaceholder')}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                className="border-border bg-muted text-foreground placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-primary/20"
-              />
+              <div className="relative">
+                <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  id="password"
+                  type="password"
+                  placeholder={t('passwordPlaceholder')}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  className="h-10 border-input bg-background pl-9 text-foreground placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-primary/20"
+                />
+              </div>
             </div>
 
             <Button
               type="submit"
               disabled={loading}
-              className="mt-2 h-10 w-full bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+              className="mt-1 h-10 w-full bg-primary font-semibold text-primary-foreground shadow-sm hover:bg-primary/90 disabled:opacity-50"
             >
               {loading ? t('signingIn') : t('signIn')}
             </Button>
@@ -165,26 +174,12 @@ function LoginPageInner() {
               variant="outline"
               disabled={loading}
               onClick={handleDemoLogin}
-              className="h-10 w-full border-border bg-muted/40 text-foreground hover:bg-muted"
+              className="h-10 w-full border-primary/30 bg-primary/5 font-medium text-foreground hover:bg-primary/10"
             >
               <Eye className="mr-2 h-4 w-4 text-primary" />
               View as Demo
             </Button>
           </form>
-
-          <p className="mt-6 text-center text-sm text-muted-foreground">
-            {t('noAccount')}{" "}
-            <Link
-              href={
-                inviteToken
-                  ? `/signup?invite=${encodeURIComponent(inviteToken)}`
-                  : "/signup"
-              }
-              className="text-primary hover:text-primary/80"
-            >
-              {t('createAccount')}
-            </Link>
-          </p>
         </CardContent>
       </Card>
     </div>
