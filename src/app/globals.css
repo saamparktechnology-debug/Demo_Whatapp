@@ -88,6 +88,7 @@
 
 :root,
 html[data-mode="dark"] {
+  color-scheme: dark;
   --background: oklch(0.13 0.01 260);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.18 0.01 260);
@@ -117,6 +118,7 @@ html[data-mode="dark"] {
 }
 
 html[data-mode="light"] {
+  color-scheme: light;
   --background: oklch(0.99 0.002 260);
   --foreground: oklch(0.21 0.01 260);
   --card: oklch(1 0 0);
@@ -148,6 +150,20 @@ html[data-mode="light"] {
 /* ---- ACCENT: primary color ---- */
 
 :root,
+html[data-theme="whatsapp"] {
+  --primary: oklch(0.68 0.19 155);
+  --primary-foreground: oklch(0.12 0.04 155);
+  --primary-hover: oklch(0.74 0.18 155);
+  --primary-soft: oklch(0.68 0.19 155 / 0.14);
+  --primary-soft-2: oklch(0.68 0.19 155 / 0.24);
+  --ring: oklch(0.68 0.19 155);
+  --chart-1: oklch(0.68 0.19 155);
+  --chart-2: oklch(0.75 0.16 175);
+  --sidebar-primary: oklch(0.68 0.19 155);
+  --sidebar-primary-foreground: oklch(0.12 0.04 155);
+  --sidebar-ring: oklch(0.68 0.19 155);
+}
+
 html[data-theme="violet"] {
   --primary: oklch(0.526 0.247 293);
   --primary-foreground: oklch(0.985 0 0);

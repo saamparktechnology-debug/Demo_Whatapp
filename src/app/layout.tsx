@@ -6,6 +6,8 @@ import Script from "next/script";
 import "./globals.css";
 import { ThemeProvider } from "@/hooks/use-theme";
 import { ThemedToaster } from "@/components/themed-toaster";
+import { BasePathFetch } from "@/components/base-path-fetch";
+import { withBasePath } from "@/lib/base-path";
 import {
   DEFAULT_MODE,
   DEFAULT_THEME,
@@ -22,16 +24,16 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   title: {
-    default: "wacrm",
-    template: "%s — wacrm",
+    default: "SAAMPARK Whatsapp Panel",
+    template: "%s — SAAMPARK Whatsapp Panel",
   },
-  description: "Self-hostable CRM template for WhatsApp.",
+  description: "SAAMPARK Whatsapp Panel — Shared Inbox, CRM, Automations & Broadcasts for WhatsApp.",
   robots: {
     index: false,
     follow: false,
   },
   icons: {
-    icon: [{ url: "/icon" }],
+    icon: [{ url: withBasePath("/icon") }],
   },
   formatDetection: {
     email: false,
@@ -110,6 +112,7 @@ export default async function RootLayout({
       <body className="min-h-full bg-background text-foreground font-sans">
         <NextIntlClientProvider messages={messages} locale={locale}>
           <ThemeProvider>
+            <BasePathFetch />
             {children}
             <ThemedToaster />
           </ThemeProvider>

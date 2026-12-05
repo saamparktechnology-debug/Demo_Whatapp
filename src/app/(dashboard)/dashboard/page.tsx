@@ -40,7 +40,7 @@ type RangeDays = 7 | 30 | 90
 
 export default function DashboardPage() {
   const t = useTranslations('Dashboard.page')
-  const { defaultCurrency } = useAuth()
+  const { defaultCurrency, isDemo } = useAuth()
   const [metrics, setMetrics] = useState<MetricsBundle | null>(null)
   const [metricsLoading, setMetricsLoading] = useState(true)
 
@@ -65,6 +65,74 @@ export default function DashboardPage() {
   const [activityLoading, setActivityLoading] = useState(true)
 
   const loadAll = useCallback(() => {
+    if (isDemo) {
+      queueMicrotask(() => {
+        const today = new Date()
+        const makeSeries = (days: number): ConversationsSeriesPoint[] =>
+          Array.from({ length: days }, (_, idx) => {
+            const d = new Date(today)
+            d.setDate(today.getDate() - (days - 1 - idx))
+            return {
+              day: d.toISOString().slice(0, 10),
+              incoming: 18 + ((idx * 7) % 24),
+              outgoing: 22 + ((idx * 5) % 28),
+            }
+          })
+
+        setMetrics({
+          activeConversations: { current: 42, previous: 35 },
+          newContactsToday: { current: 14, previous: 9 },
+          openDealsValue: 245000,
+          openDealsCount: 18,
+          messagesSentToday: { current: 318, previous: 264 },
+        })
+        setMetricsLoading(false)
+
+        setSeries({
+          7: makeSeries(7),
+          30: makeSeries(30),
+          90: makeSeries(90),
+        })
+        setSeriesLoading(false)
+
+        setPipeline({
+          stages: [
+            { id: 'demo-1', name: 'New Lead', color: '#3b82f6', dealCount: 7, totalValue: 75000 },
+            { id: 'demo-2', name: 'Qualified', color: '#8b5cf6', dealCount: 5, totalValue: 82000 },
+            { id: 'demo-3', name: 'Proposal', color: '#f59e0b', dealCount: 4, totalValue: 58000 },
+            { id: 'demo-4', name: 'Negotiation', color: '#10b981', dealCount: 2, totalValue: 30000 },
+          ],
+          totalValue: 245000,
+        })
+        setPipelineLoading(false)
+
+        setResponseTime({
+          buckets: [
+            { dow: 0, avgMinutes: 4.2, samples: 18 },
+            { dow: 1, avgMinutes: 3.8, samples: 22 },
+            { dow: 2, avgMinutes: 5.1, samples: 19 },
+            { dow: 3, avgMinutes: 3.4, samples: 25 },
+            { dow: 4, avgMinutes: 4.6, samples: 20 },
+            { dow: 5, avgMinutes: 6.0, samples: 11 },
+            { dow: 6, avgMinutes: 5.4, samples: 8 },
+          ],
+          thisWeekAvg: 4.5,
+          lastWeekAvg: 5.8,
+        })
+        setResponseTimeLoading(false)
+
+        const now = Date.now()
+        setActivity([
+          { id: 'a1', kind: 'message', text: 'Aarav Sharma replied to "Spring Offer" template', at: new Date(now - 6 * 60_000).toISOString(), href: '/inbox' },
+          { id: 'a2', kind: 'broadcast', text: 'SMS campaign "Weekend Flash Sale" delivered to 148 contacts', at: new Date(now - 34 * 60_000).toISOString(), href: '/sms' },
+          { id: 'a3', kind: 'deal', text: 'Deal "Enterprise Onboarding" moved to Proposal', at: new Date(now - 2 * 3600_000).toISOString(), href: '/pipelines' },
+          { id: 'a4', kind: 'contact', text: 'New contact Priya Verma added via WhatsApp inbound', at: new Date(now - 5 * 3600_000).toISOString(), href: '/contacts' },
+        ])
+        setActivityLoading(false)
+      })
+      return
+    }
+
     const db = createClient()
 
     // Kick everything off in parallel. Each block has its own
@@ -97,7 +165,7 @@ export default function DashboardPage() {
       .then((a) => setActivity(a))
       .catch((err) => console.error('[dashboard] activity failed:', err))
       .finally(() => setActivityLoading(false))
-  }, [])
+  }, [isDemo])
 
   useEffect(() => {
     loadAll()

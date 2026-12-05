@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { MessageTemplate } from '@/types';
 import { Button } from '@/components/ui/button';
+import { useAuth } from '@/hooks/use-auth';
 import { Loader2, FileText, ArrowRight } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
@@ -22,12 +23,40 @@ interface Step1Props {
 
 export function Step1ChooseTemplate({ selectedTemplate, onSelect, onNext, onBack }: Step1Props) {
   const t = useTranslations('Broadcasts.wizard');
+  const { isDemo } = useAuth();
   const [templates, setTemplates] = useState<MessageTemplate[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     async function fetchTemplates() {
+      if (isDemo) {
+        setTemplates([
+          {
+            id: 'demo-tpl-1',
+            user_id: 'demo-user',
+            name: 'spring_offer',
+            category: 'Marketing',
+            language: 'en_US',
+            status: 'APPROVED',
+            body_text: 'Hi {{1}}, enjoy 20% off our Spring Collection this weekend!',
+            created_at: new Date().toISOString(),
+          },
+          {
+            id: 'demo-tpl-2',
+            user_id: 'demo-user',
+            name: 'order_update',
+            category: 'Utility',
+            language: 'en_US',
+            status: 'APPROVED',
+            body_text: 'Hello {{1}}, your order is on the way!',
+            created_at: new Date().toISOString(),
+          },
+        ]);
+        setLoading(false);
+        return;
+      }
+
       try {
         const supabase = createClient();
         // Only APPROVED templates can be sent via Meta — anything else
@@ -49,7 +78,8 @@ export function Step1ChooseTemplate({ selectedTemplate, onSelect, onNext, onBack
     }
 
     fetchTemplates();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isDemo]);
 
   if (loading) {
     return (

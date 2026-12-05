@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/client';
 import { parseBroadcastCsv } from '@/lib/broadcast-csv';
 import { CustomField, Tag } from '@/types';
 import { Button } from '@/components/ui/button';
+import { useAuth } from '@/hooks/use-auth';
 import { toast } from 'sonner';
 import {
   Users,
@@ -50,6 +51,7 @@ export function Step2SelectAudience({
   onBack,
 }: Step2Props) {
   const t = useTranslations('Broadcasts.wizard');
+  const { isDemo } = useAuth();
 
   const OPERATOR_OPTIONS = useMemo<{ value: CustomFieldOperator; label: string }[]>(() => [
     { value: 'is', label: t('selectAudience.operatorIs') },
@@ -109,6 +111,13 @@ export function Step2SelectAudience({
   // AND by the exclude-list below — so always load once on mount.
   useEffect(() => {
     async function fetchTags() {
+      if (isDemo) {
+        setTags([
+          { id: 'demo-tag-1', user_id: 'demo-user', name: 'VIP Customers', color: '#10b981', created_at: '2026-01-10T10:00:00Z' },
+          { id: 'demo-tag-2', user_id: 'demo-user', name: 'New Leads', color: '#3b82f6', created_at: '2026-01-11T10:00:00Z' },
+        ]);
+        return;
+      }
       setLoadingTags(true);
       try {
         const supabase = createClient();
@@ -119,7 +128,7 @@ export function Step2SelectAudience({
       }
     }
     fetchTags();
-  }, []);
+  }, [isDemo]);
 
   // Lazy-load custom fields only when that audience type is active.
   useEffect(() => {
@@ -141,6 +150,18 @@ export function Step2SelectAudience({
   }, [audience.type]);
 
   const fetchEstimatedCount = useCallback(async () => {
+    if (isDemo) {
+      if (audience.type === 'csv') {
+        setEstimatedCount(audience.csvContacts?.length ?? 0);
+      } else if (audience.type === 'tags') {
+        setEstimatedCount((audience.tagIds?.length ?? 0) * 2);
+      } else {
+        setEstimatedCount(3);
+      }
+      setLoadingCount(false);
+      return;
+    }
+
     setLoadingCount(true);
     try {
       const supabase = createClient();
@@ -220,6 +241,7 @@ export function Step2SelectAudience({
     audience.customField,
     audience.csvContacts,
     audience.excludeTagIds,
+    isDemo,
   ]);
 
   useEffect(() => {

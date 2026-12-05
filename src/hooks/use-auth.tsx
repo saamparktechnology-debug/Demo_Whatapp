@@ -14,6 +14,14 @@ import { createClient } from "@/lib/supabase/client";
 import type { User } from "@supabase/supabase-js";
 import { DEFAULT_CURRENCY } from "@/lib/currency";
 import {
+  clearDemoMode,
+  DEMO_ACCOUNT,
+  DEMO_PROFILE,
+  DEMO_USER,
+  isDemoCookieEnabled,
+} from "@/lib/auth/demo";
+import { withBasePath } from "@/lib/base-path";
+import {
   canEditSettings as canEditSettingsFor,
   canManageMembers as canManageMembersFor,
   canSendMessages as canSendMessagesFor,
@@ -128,6 +136,8 @@ interface AuthContextValue {
   canManageMembers: boolean;
   /** True if the caller can edit account-wide settings (admin+). */
   canEditSettings: boolean;
+  /** True when browsing via the login page's "View as Demo" mode. */
+  isDemo: boolean;
   /** True if the caller can send messages and edit operational data (agent+). */
   canSendMessages: boolean;
 }
@@ -163,6 +173,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [account, setAccount] = useState<AccountSummary | null>(null);
+  const [isDemo, setIsDemo] = useState(false);
   const [loading, setLoading] = useState(true);
   // Why the account/role couldn't be established, when it couldn't.
   // Null on the happy path.
@@ -328,15 +339,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         if (!mounted) return;
         const currentUser = session?.user ?? null;
-        setUser(currentUser);
 
         if (currentUser) {
+          setIsDemo(false);
+          setUser(currentUser);
           // Don't block session loading on profile fetch — chrome
           // (header, sidebar) can render from the user object alone,
           // profile enriches async. Callers that need to branch on
           // profile data gate on `profileLoading` instead.
           fetchProfile(currentUser.id);
+        } else if (isDemoCookieEnabled()) {
+          setIsDemo(true);
+          setUser(DEMO_USER);
+          setProfile(DEMO_PROFILE);
+          setAccount(DEMO_ACCOUNT);
+          setProfileLoading(false);
         } else {
+          setIsDemo(false);
+          setUser(null);
           // No user → no profile to load. Flip profileLoading off so
           // pages that gate on it don't wait forever on the logged-out
           // path (the route guard or redirect should fire instead).
@@ -357,13 +377,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!mounted) return;
       const currentUser = session?.user ?? null;
-      setUser(currentUser);
 
       if (currentUser) {
+        setIsDemo(false);
+        setUser(currentUser);
         if (currentUser.id !== lastFetchedUserIdRef.current) {
           fetchProfile(currentUser.id);
         }
+      } else if (isDemoCookieEnabled()) {
+        setIsDemo(true);
+        setUser(DEMO_USER);
+        setProfile(DEMO_PROFILE);
+        setAccount(DEMO_ACCOUNT);
+        setProfileLoading(false);
       } else {
+        setIsDemo(false);
+        setUser(null);
         lastFetchedUserIdRef.current = null;
         setProfile(null);
         setAccount(null);
@@ -381,12 +410,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [fetchProfile]);
 
   const signOut = useCallback(async () => {
+    clearDemoMode();
     const supabase = createClient();
     await supabase.auth.signOut();
+    setIsDemo(false);
     setUser(null);
     setProfile(null);
     setAccount(null);
-    window.location.href = "/login";
+    window.location.href = withBasePath("/login");
   }, []);
 
   const refreshProfile = useCallback(async () => {
@@ -438,6 +469,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         defaultCurrency: account?.default_currency ?? DEFAULT_CURRENCY,
         accountStatus,
         accountStatusDetail: statusDetail,
+        isDemo,
         ...derived,
       }}
     >
@@ -463,7 +495,7 @@ export function useAuth(): AuthContextValue {
       loading: false,
       profileLoading: false,
       signOut: async () => {
-        window.location.href = "/login";
+        window.location.href = withBasePath("/login");
       },
       refreshProfile: async () => {},
       account: null,
@@ -478,6 +510,7 @@ export function useAuth(): AuthContextValue {
       isAdmin: false,
       isAgent: false,
       isViewer: false,
+      isDemo: false,
       canManageMembers: false,
       canEditSettings: false,
       canSendMessages: false,

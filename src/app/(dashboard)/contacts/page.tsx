@@ -39,6 +39,7 @@ import {
   Search,
   Plus,
   Upload,
+  Download,
   MoreHorizontal,
   Pencil,
   Trash2,
@@ -54,6 +55,8 @@ import { ContactForm } from '@/components/contacts/contact-form';
 import { ContactDetailView } from '@/components/contacts/contact-detail-view';
 import { ImportModal } from '@/components/contacts/import-modal';
 import { CustomFieldsManager } from '@/components/contacts/custom-fields-manager';
+import { exportContactsToCsv } from '@/lib/contacts/export-contact-csv';
+import { useAuth } from '@/hooks/use-auth';
 import { useCan } from '@/hooks/use-can';
 import { GatedButton } from '@/components/ui/gated-button';
 import { useTranslations } from 'next-intl';
@@ -67,8 +70,10 @@ interface ContactWithTags extends Contact {
 export default function ContactsPage() {
   const t = useTranslations('Contacts.page');
   const supabase = createClient();
+  const { isDemo } = useAuth();
   const canEdit = useCan('send-messages');
   const canEditSettings = useCan('edit-settings');
+  const [exporting, setExporting] = useState(false);
 
   const [contacts, setContacts] = useState<ContactWithTags[]>([]);
   const [loading, setLoading] = useState(true);
@@ -104,6 +109,17 @@ export default function ContactsPage() {
   const fetchSeq = useRef(0);
 
   const fetchTags = useCallback(async () => {
+    if (isDemo) {
+      const demoTags: Tag[] = [
+        { id: 'demo-tag-1', user_id: 'demo-user', name: 'VIP Customers', color: '#10b981', created_at: '2026-01-10T10:00:00Z' },
+        { id: 'demo-tag-2', user_id: 'demo-user', name: 'New Leads', color: '#3b82f6', created_at: '2026-01-11T10:00:00Z' },
+      ];
+      const map: Record<string, Tag> = {};
+      demoTags.forEach((tag) => (map[tag.id] = tag));
+      setTagsMap(map);
+      return;
+    }
+
     const { data } = await supabase.from('tags').select('*');
     if (data) {
       const map: Record<string, Tag> = {};
@@ -116,7 +132,7 @@ export default function ContactsPage() {
         return pruned.length === prev.length ? prev : pruned;
       });
     }
-  }, [supabase]);
+  }, [supabase, isDemo]);
 
   const fetchContacts = useCallback(async () => {
     const seq = ++fetchSeq.current;
@@ -125,6 +141,62 @@ export default function ContactsPage() {
     // referred to the old page/search results so the bulk bar can't
     // act on rows the user can no longer see.
     setSelected(new Set());
+
+    if (isDemo) {
+      const vipTag: Tag = { id: 'demo-tag-1', user_id: 'demo-user', name: 'VIP Customers', color: '#10b981', created_at: '2026-01-10T10:00:00Z' };
+      const leadTag: Tag = { id: 'demo-tag-2', user_id: 'demo-user', name: 'New Leads', color: '#3b82f6', created_at: '2026-01-11T10:00:00Z' };
+      const demoContacts: ContactWithTags[] = [
+        {
+          id: 'demo-c1',
+          user_id: 'demo-user',
+          account_id: 'demo-account',
+          name: 'Aarav Sharma',
+          phone: '+919876543210',
+          email: 'aarav@example.com',
+          tags: [vipTag],
+          created_at: '2026-02-01T10:00:00Z',
+          updated_at: '2026-02-01T10:00:00Z',
+        },
+        {
+          id: 'demo-c2',
+          user_id: 'demo-user',
+          account_id: 'demo-account',
+          name: 'Priya Verma',
+          phone: '+919123456789',
+          email: 'priya@example.com',
+          tags: [leadTag],
+          created_at: '2026-02-03T12:30:00Z',
+          updated_at: '2026-02-03T12:30:00Z',
+        },
+        {
+          id: 'demo-c3',
+          user_id: 'demo-user',
+          account_id: 'demo-account',
+          name: 'Rohan Mehta',
+          phone: '+919988776655',
+          email: 'rohan@example.com',
+          tags: [vipTag, leadTag],
+          created_at: '2026-02-05T09:15:00Z',
+          updated_at: '2026-02-05T09:15:00Z',
+        },
+      ];
+      const term = search.trim().toLowerCase();
+      const filtered = demoContacts.filter((c) => {
+        if (selectedTagIds.length > 0 && !(c.tags ?? []).some((tg) => selectedTagIds.includes(tg.id))) {
+          return false;
+        }
+        if (!term) return true;
+        return (
+          (c.name ?? '').toLowerCase().includes(term) ||
+          (c.phone ?? '').toLowerCase().includes(term) ||
+          (c.email ?? '').toLowerCase().includes(term)
+        );
+      });
+      setTotalCount(filtered.length);
+      setContacts(filtered);
+      setLoading(false);
+      return;
+    }
 
     const from = page * PAGE_SIZE;
     const to = from + PAGE_SIZE - 1;
@@ -207,7 +279,7 @@ export default function ContactsPage() {
 
     setContacts(enriched);
     setLoading(false);
-  }, [supabase, page, search, selectedTagIds, tagsMap, t]);
+  }, [supabase, page, search, selectedTagIds, tagsMap, t, isDemo]);
 
   // Load-once-on-mount-ish data fetches. Each setter inside runs
   // inside an async promise completion (Supabase await), not
@@ -339,6 +411,79 @@ export default function ContactsPage() {
     setPage(0);
   }
 
+  async function handleExportCsv() {
+    setExporting(true);
+    try {
+      let rowsToExport: ContactWithTags[] = [];
+
+      if (isDemo) {
+        rowsToExport = contacts;
+      } else {
+        const allContacts: Contact[] = [];
+        const batchSize = 1000;
+        for (let offset = 0; ; offset += batchSize) {
+          const { data, error } = await supabase
+            .from('contacts')
+            .select('*')
+            .order('created_at', { ascending: false })
+            .range(offset, offset + batchSize - 1);
+
+          if (error) {
+            toast.error('Failed to export contacts');
+            return;
+          }
+          const batch = data ?? [];
+          allContacts.push(...batch);
+          if (batch.length < batchSize) break;
+        }
+
+        if (allContacts.length > 0) {
+          const tagsByContact: Record<string, Tag[]> = {};
+          const contactIds = allContacts.map((c) => c.id);
+          const chunk = 200;
+          for (let i = 0; i < contactIds.length; i += chunk) {
+            const slice = contactIds.slice(i, i + chunk);
+            const { data: ctRows } = await supabase
+              .from('contact_tags')
+              .select('contact_id, tag_id')
+              .in('contact_id', slice);
+            for (const ct of ctRows ?? []) {
+              const tag = tagsMap[ct.tag_id];
+              if (!tag) continue;
+              if (!tagsByContact[ct.contact_id]) tagsByContact[ct.contact_id] = [];
+              tagsByContact[ct.contact_id].push(tag);
+            }
+          }
+          rowsToExport = allContacts.map((c) => ({
+            ...c,
+            tags: tagsByContact[c.id] ?? [],
+          }));
+        }
+      }
+
+      const csv = exportContactsToCsv(rowsToExport);
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `contacts-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+
+      toast.success(
+        rowsToExport.length === 0
+          ? 'Exported empty CSV (no contacts)'
+          : `Exported ${rowsToExport.length} contact${rowsToExport.length === 1 ? '' : 's'}`,
+      );
+    } catch {
+      toast.error('Failed to export contacts');
+    } finally {
+      setExporting(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -360,6 +505,19 @@ export default function ContactsPage() {
               {t('customFieldsBtn')}
             </Button>
           )}
+          <Button
+            variant="outline"
+            onClick={handleExportCsv}
+            disabled={exporting}
+            className="border-border text-muted-foreground hover:bg-muted"
+          >
+            {exporting ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <Download className="size-4" />
+            )}
+            Export CSV
+          </Button>
           <GatedButton
             variant="outline"
             canAct={canEdit}

@@ -24,8 +24,8 @@ const steps = [
 export default function NewBroadcastPage() {
   const router = useRouter();
   const t = useTranslations('Broadcasts.new');
-  const { accountId } = useAuth();
-  const { createAndSendBroadcast, isProcessing, progress } = useBroadcastSending();
+  const { accountId, isDemo } = useAuth();
+  const { createAndSendBroadcast, createScheduledBroadcast, isProcessing, progress } = useBroadcastSending();
 
   const [currentStep, setCurrentStep] = useState(0);
   const [template, setTemplate] = useState<MessageTemplate | null>(null);
@@ -46,11 +46,11 @@ export default function NewBroadcastPage() {
   const [headerMediaUrl, setHeaderMediaUrl] = useState('');
   const [name, setName] = useState('');
 
-  async function handleSend() {
+  async function handleSend(scheduledAt?: string) {
     if (!template) return;
 
     try {
-      const broadcastId = await createAndSendBroadcast({
+      const payload = {
         name,
         template,
         audience: {
@@ -62,8 +62,20 @@ export default function NewBroadcastPage() {
         },
         variables,
         headerMediaUrl,
-      });
-      router.push(`/broadcasts/${broadcastId}`);
+      };
+
+      if (scheduledAt) {
+        const broadcastId = await createScheduledBroadcast({
+          ...payload,
+          scheduledAt,
+        });
+        toast.success(`Broadcast scheduled for ${new Date(scheduledAt).toLocaleString()}`);
+        router.push(isDemo ? '/broadcasts' : `/broadcasts/${broadcastId}`);
+        return;
+      }
+
+      const broadcastId = await createAndSendBroadcast(payload);
+      router.push(isDemo ? '/broadcasts' : `/broadcasts/${broadcastId}`);
     } catch (err) {
       // Previously swallowed with console.error — the wizard would
       // just no-op, leaving the user confused. Surface the reason.

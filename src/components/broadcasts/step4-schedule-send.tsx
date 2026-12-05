@@ -14,7 +14,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import { ArrowLeft, Send, Loader2, Users, Save } from 'lucide-react';
+import { ArrowLeft, Send, Loader2, Users, Save, CalendarClock, Clock } from 'lucide-react';
+import { useAuth } from '@/hooks/use-auth';
 import { useTranslations } from 'next-intl';
 
 interface AudienceConfig {
@@ -28,12 +29,41 @@ interface Step4Props {
   onNameChange: (name: string) => void;
   template: MessageTemplate;
   audience: AudienceConfig;
-  onSend: () => void;
+  onSend: (scheduledAt?: string) => void;
   onSaveDraft?: () => void;
   onBack: () => void;
   isProcessing: boolean;
   progress: number;
 }
+
+function getDefaultScheduleDateTime(): {
+  date: string;
+  hour12: string;
+  minute: string;
+  meridiem: 'AM' | 'PM';
+} {
+  const d = new Date(Date.now() + 60 * 60_000);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const rawHour = d.getHours();
+  const meridiem: 'AM' | 'PM' = rawHour >= 12 ? 'PM' : 'AM';
+  const h12 = rawHour % 12 === 0 ? 12 : rawHour % 12;
+  return {
+    date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
+    hour12: pad(h12),
+    minute: pad(d.getMinutes()),
+    meridiem,
+  };
+}
+
+function to24Hour(hour12: string, meridiem: 'AM' | 'PM'): string {
+  const h = Number(hour12);
+  let h24 = h % 12;
+  if (meridiem === 'PM') h24 += 12;
+  return String(h24).padStart(2, '0');
+}
+
+const HOURS_12 = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'));
+const MINUTES_60 = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
 
 export function Step4ScheduleSend({
   name,
@@ -47,14 +77,31 @@ export function Step4ScheduleSend({
   progress,
 }: Step4Props) {
   const t = useTranslations('Broadcasts.wizard');
+  const { isDemo } = useAuth();
   const [showConfirm, setShowConfirm] = useState(false);
   const [estimatedReach, setEstimatedReach] = useState<number>(0);
   const [loadingReach, setLoadingReach] = useState(true);
+  const [deliveryMode, setDeliveryMode] = useState<'now' | 'schedule'>('now');
+  const [scheduleDate, setScheduleDate] = useState(() => getDefaultScheduleDateTime().date);
+  const [scheduleHour, setScheduleHour] = useState(() => getDefaultScheduleDateTime().hour12);
+  const [scheduleMinute, setScheduleMinute] = useState(() => getDefaultScheduleDateTime().minute);
+  const [scheduleMeridiem, setScheduleMeridiem] = useState<'AM' | 'PM'>(() => getDefaultScheduleDateTime().meridiem);
 
   useEffect(() => {
     async function calculateReach() {
       setLoadingReach(true);
       try {
+        if (isDemo) {
+          if (audience.type === 'csv' && audience.csvContacts) {
+            setEstimatedReach(audience.csvContacts.length);
+          } else if (audience.type === 'tags') {
+            setEstimatedReach((audience.tagIds?.length ?? 1) * 42);
+          } else {
+            setEstimatedReach(64);
+          }
+          return;
+        }
+
         const supabase = createClient();
 
         if (audience.type === 'all') {
@@ -81,7 +128,26 @@ export function Step4ScheduleSend({
     }
 
     calculateReach();
-  }, [audience]);
+  }, [audience, isDemo]);
+
+  const scheduledDateObj =
+    deliveryMode === 'schedule' && scheduleDate && scheduleHour && scheduleMinute
+      ? new Date(`${scheduleDate}T${to24Hour(scheduleHour, scheduleMeridiem)}:${scheduleMinute}`)
+      : null;
+  const isScheduleValid =
+    deliveryMode === 'now' ||
+    (scheduledDateObj !== null &&
+      !Number.isNaN(scheduledDateObj.getTime()) &&
+      scheduledDateObj.getTime() > Date.now());
+  const scheduleError =
+    deliveryMode === 'schedule' && !isScheduleValid
+      ? 'Please choose a future date and time.'
+      : null;
+  const todayStr = (() => {
+    const d = new Date();
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  })();
 
   const audienceLabel =
     audience.type === 'all'
@@ -144,6 +210,127 @@ export function Step4ScheduleSend({
         </div>
       </div>
 
+      {/* Delivery Timing */}
+      <div className="rounded-xl border border-border bg-card/50 p-4 space-y-4">
+        <p className="text-sm font-medium text-foreground">Delivery Timing</p>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <button
+            type="button"
+            onClick={() => setDeliveryMode('now')}
+            className={`flex items-start gap-3 rounded-lg border p-3 text-left transition-colors ${
+              deliveryMode === 'now'
+                ? 'border-primary bg-primary/10'
+                : 'border-border bg-muted/40 hover:bg-muted'
+            }`}
+          >
+            <Send className={`mt-0.5 h-4 w-4 shrink-0 ${deliveryMode === 'now' ? 'text-primary' : 'text-muted-foreground'}`} />
+            <div>
+              <p className="text-sm font-medium text-foreground">Send Now</p>
+              <p className="text-xs text-muted-foreground">Deliver immediately to all recipients</p>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setDeliveryMode('schedule')}
+            className={`flex items-start gap-3 rounded-lg border p-3 text-left transition-colors ${
+              deliveryMode === 'schedule'
+                ? 'border-primary bg-primary/10'
+                : 'border-border bg-muted/40 hover:bg-muted'
+            }`}
+          >
+            <CalendarClock className={`mt-0.5 h-4 w-4 shrink-0 ${deliveryMode === 'schedule' ? 'text-primary' : 'text-muted-foreground'}`} />
+            <div>
+              <p className="text-sm font-medium text-foreground">Schedule</p>
+              <p className="text-xs text-muted-foreground">Pick a future date and time</p>
+            </div>
+          </button>
+        </div>
+
+        {deliveryMode === 'schedule' && (
+          <div className="space-y-2 pt-1">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label htmlFor="broadcast-schedule-date" className="mb-1.5 block text-xs font-medium text-foreground">
+                  Date
+                </label>
+                <Input
+                  id="broadcast-schedule-date"
+                  type="date"
+                  min={todayStr}
+                  value={scheduleDate}
+                  onChange={(e) => setScheduleDate(e.target.value)}
+                  className="h-9 border-input bg-background text-foreground shadow-xs"
+                />
+              </div>
+              <div>
+                <label htmlFor="broadcast-schedule-hour" className="mb-1.5 block text-xs font-medium text-foreground">
+                  Time (12-hour)
+                </label>
+                <div className="flex items-center gap-1.5">
+                  <select
+                    id="broadcast-schedule-hour"
+                    aria-label="Hour"
+                    value={scheduleHour}
+                    onChange={(e) => setScheduleHour(e.target.value)}
+                    className="h-9 flex-1 rounded-md border border-input bg-background px-2.5 text-sm text-foreground shadow-xs outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+                  >
+                    {HOURS_12.map((h) => (
+                      <option key={h} value={h}>
+                        {h}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="text-sm font-semibold text-muted-foreground">:</span>
+                  <select
+                    id="broadcast-schedule-minute"
+                    aria-label="Minute"
+                    value={scheduleMinute}
+                    onChange={(e) => setScheduleMinute(e.target.value)}
+                    className="h-9 flex-1 rounded-md border border-input bg-background px-2.5 text-sm text-foreground shadow-xs outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+                  >
+                    {MINUTES_60.map((m) => (
+                      <option key={m} value={m}>
+                        {m}
+                      </option>
+                    ))}
+                  </select>
+                  <div className="inline-flex h-9 shrink-0 overflow-hidden rounded-md border border-input bg-background shadow-xs">
+                    {(['AM', 'PM'] as const).map((period) => (
+                      <button
+                        key={period}
+                        type="button"
+                        onClick={() => setScheduleMeridiem(period)}
+                        className={`px-2.5 text-xs font-semibold transition-colors ${
+                          scheduleMeridiem === period
+                            ? 'bg-primary text-primary-foreground'
+                            : 'text-foreground hover:bg-muted'
+                        }`}
+                      >
+                        {period}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+            {scheduleError ? (
+              <p className="text-xs text-red-500">{scheduleError}</p>
+            ) : scheduledDateObj ? (
+              <p className="flex items-center gap-1.5 text-xs font-medium text-primary">
+                <Clock className="h-3.5 w-3.5" />
+                Scheduled for{' '}
+                {scheduledDateObj.toLocaleString(undefined, {
+                  dateStyle: 'medium',
+                  timeStyle: 'short',
+                  hour12: true,
+                })}
+              </p>
+            ) : null}
+          </div>
+        )}
+      </div>
+
       {/* Processing overlay */}
       {isProcessing && (
         <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
@@ -191,23 +378,47 @@ export function Step4ScheduleSend({
           <DialogTrigger
             render={
               <Button
-                disabled={!name.trim() || isProcessing}
+                disabled={!name.trim() || isProcessing || !isScheduleValid}
                 className="bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
               />
             }
           >
-            <Send className="h-4 w-4" />
-            {t('scheduleSend.sendNow')}
+            {deliveryMode === 'schedule' ? (
+              <>
+                <CalendarClock className="h-4 w-4" />
+                Schedule Broadcast
+              </>
+            ) : (
+              <>
+                <Send className="h-4 w-4" />
+                {t('scheduleSend.sendNow')}
+              </>
+            )}
           </DialogTrigger>
           <DialogContent className="border-border bg-popover sm:max-w-md">
             <DialogHeader>
-              <DialogTitle className="text-popover-foreground">Confirm Broadcast</DialogTitle>
+              <DialogTitle className="text-popover-foreground">
+                {deliveryMode === 'schedule' ? 'Confirm Scheduled Broadcast' : 'Confirm Broadcast'}
+              </DialogTitle>
               <DialogDescription className="text-muted-foreground">
-                You are about to send this broadcast to{' '}
-                <span className="font-medium text-popover-foreground">{estimatedReach.toLocaleString()}</span>{' '}
-                contacts using the{' '}
-                <span className="font-medium text-popover-foreground">{template.name}</span> template.
-                This action cannot be undone.
+                {deliveryMode === 'schedule' && scheduledDateObj ? (
+                  <>
+                    You are about to schedule this broadcast for{' '}
+                    <span className="font-medium text-popover-foreground">{scheduledDateObj.toLocaleString()}</span>{' '}
+                    to{' '}
+                    <span className="font-medium text-popover-foreground">{estimatedReach.toLocaleString()}</span>{' '}
+                    contacts using the{' '}
+                    <span className="font-medium text-popover-foreground">{template.name}</span> template.
+                  </>
+                ) : (
+                  <>
+                    You are about to send this broadcast to{' '}
+                    <span className="font-medium text-popover-foreground">{estimatedReach.toLocaleString()}</span>{' '}
+                    contacts using the{' '}
+                    <span className="font-medium text-popover-foreground">{template.name}</span> template.
+                    This action cannot be undone.
+                  </>
+                )}
               </DialogDescription>
             </DialogHeader>
             <DialogFooter>
@@ -221,12 +432,25 @@ export function Step4ScheduleSend({
               <Button
                 onClick={() => {
                   setShowConfirm(false);
-                  onSend();
+                  if (deliveryMode === 'schedule' && scheduledDateObj) {
+                    onSend(scheduledDateObj.toISOString());
+                  } else {
+                    onSend();
+                  }
                 }}
                 className="bg-primary text-primary-foreground hover:bg-primary/90"
               >
-                <Send className="h-4 w-4" />
-                {t('scheduleSend.sendNow')}
+                {deliveryMode === 'schedule' ? (
+                  <>
+                    <CalendarClock className="h-4 w-4" />
+                    Schedule Broadcast
+                  </>
+                ) : (
+                  <>
+                    <Send className="h-4 w-4" />
+                    {t('scheduleSend.sendNow')}
+                  </>
+                )}
               </Button>
             </DialogFooter>
           </DialogContent>

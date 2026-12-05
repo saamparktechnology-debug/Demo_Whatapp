@@ -15,7 +15,10 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { MessageSquare, UsersRound } from "lucide-react";
+import { BrandLogo } from "@/components/ui/brand-logo";
+import { enableDemoMode } from "@/lib/auth/demo";
+import { withBasePath } from "@/lib/base-path";
+import { Eye } from "lucide-react";
 
 // `useSearchParams` opts the component out of static prerendering
 // unless it sits under a Suspense boundary. We split the form into
@@ -71,27 +74,28 @@ function LoginPageInner() {
     const destination = inviteToken
       ? `/join/${encodeURIComponent(inviteToken)}`
       : "/dashboard";
-    window.location.href = destination;
+    window.location.href = withBasePath(destination);
+  };
+
+  const handleDemoLogin = () => {
+    enableDemoMode();
+    window.location.href = withBasePath("/dashboard");
   };
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <Card className="w-full max-w-md border-border bg-card">
         <CardHeader className="items-center text-center">
-          <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
-            {inviteToken ? (
-              <UsersRound className="h-6 w-6 text-primary" />
-            ) : (
-              <MessageSquare className="h-6 w-6 text-primary" />
-            )}
+          <div className="mb-3 flex items-center justify-center">
+            <BrandLogo size="lg" priority={true} />
           </div>
-          <CardTitle className="text-xl text-foreground">
-            {inviteToken ? t('titleAccept') : t('titleWelcome')}
+          <CardTitle className="text-xl font-bold text-foreground">
+            {inviteToken ? t('titleAccept') : "Welcome to SAAMPARK"}
           </CardTitle>
           <CardDescription className="text-muted-foreground">
             {inviteToken
               ? t('descAccept')
-              : t('descWelcome')}
+              : "Sign in to your SAAMPARK WhatsApp Panel"}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -146,6 +150,25 @@ function LoginPageInner() {
               className="mt-2 h-10 w-full bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
             >
               {loading ? t('signingIn') : t('signIn')}
+            </Button>
+
+            <div className="relative my-1 flex items-center">
+              <div className="flex-grow border-t border-border" />
+              <span className="mx-3 shrink-0 text-xs uppercase text-muted-foreground">
+                or
+              </span>
+              <div className="flex-grow border-t border-border" />
+            </div>
+
+            <Button
+              type="button"
+              variant="outline"
+              disabled={loading}
+              onClick={handleDemoLogin}
+              className="h-10 w-full border-border bg-muted/40 text-foreground hover:bg-muted"
+            >
+              <Eye className="mr-2 h-4 w-4 text-primary" />
+              View as Demo
             </Button>
           </form>
 

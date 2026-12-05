@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/table';
 import { Radio, Plus, Loader2 } from 'lucide-react';
 import { useCan } from '@/hooks/use-can';
+import { useAuth } from '@/hooks/use-auth';
 import { GatedButton } from '@/components/ui/gated-button';
 import { getBroadcastStatus } from '@/lib/broadcast-status';
 import { useTranslations } from 'next-intl';
@@ -62,6 +63,7 @@ export default function BroadcastsPage() {
   const t = useTranslations('Broadcasts.page');
   const tStatus = useTranslations('Broadcasts.status');
   const canCreate = useCan('send-messages');
+  const { isDemo } = useAuth();
   const [broadcasts, setBroadcasts] = useState<Broadcast[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -70,6 +72,44 @@ export default function BroadcastsPage() {
   const pollTimer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   async function fetchBroadcasts() {
+    if (isDemo) {
+      setBroadcasts([
+        {
+          id: 'demo-b1',
+          user_id: 'demo-user',
+          name: 'Spring Launch Promo',
+          template_name: 'spring_offer',
+          template_language: 'en_US',
+          status: 'sent',
+          total_recipients: 120,
+          sent_count: 118,
+          delivered_count: 115,
+          read_count: 89,
+          replied_count: 24,
+          failed_count: 2,
+          created_at: new Date(Date.now() - 86400_000).toISOString(),
+        },
+        {
+          id: 'demo-b2',
+          user_id: 'demo-user',
+          name: 'Weekend Reminder',
+          template_name: 'weekend_reminder',
+          template_language: 'en_US',
+          status: 'scheduled',
+          scheduled_at: new Date(Date.now() + 3600_000).toISOString(),
+          total_recipients: 64,
+          sent_count: 0,
+          delivered_count: 0,
+          read_count: 0,
+          replied_count: 0,
+          failed_count: 0,
+          created_at: new Date().toISOString(),
+        },
+      ]);
+      setLoading(false);
+      return;
+    }
+
     try {
       const supabase = createClient();
       const { data, error: fetchError } = await supabase
@@ -78,7 +118,19 @@ export default function BroadcastsPage() {
         .order('created_at', { ascending: false });
 
       if (fetchError) throw fetchError;
-      setBroadcasts(data ?? []);
+      const rows = data ?? [];
+      setBroadcasts(rows);
+
+      // If any scheduled broadcast is due now, trigger the server dispatcher.
+      const hasDueScheduled = rows.some(
+        (b) =>
+          b.status === 'scheduled' &&
+          b.scheduled_at &&
+          new Date(b.scheduled_at).getTime() <= Date.now(),
+      );
+      if (hasDueScheduled) {
+        void fetch('/api/whatsapp/broadcast/process-scheduled', { method: 'POST' });
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : t('errorLoad'));
     } finally {
@@ -88,10 +140,11 @@ export default function BroadcastsPage() {
 
   useEffect(() => {
     fetchBroadcasts();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isDemo]);
 
   const anySending = useMemo(
-    () => broadcasts.some((b) => b.status === 'sending'),
+    () => broadcasts.some((b) => b.status === 'sending' || b.status === 'scheduled'),
     [broadcasts],
   );
 

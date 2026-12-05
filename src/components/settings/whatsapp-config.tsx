@@ -13,6 +13,8 @@ import {
   Zap,
   AlertTriangle,
   RotateCcw,
+  Wallet,
+  PlusCircle,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/hooks/use-auth';
@@ -494,6 +496,58 @@ export function WhatsAppConfig() {
                 t('notConnectedDesc')}
           </AlertDescription>
         </Alert>
+
+        {/* Meta Billing & Balance (UPI / Prepaid Funds) */}
+        <Card className="bg-card border-border">
+          <CardHeader className="pb-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <CardTitle className="flex items-center gap-2 text-base text-foreground">
+                  <Wallet className="size-4 text-primary" />
+                  Meta Billing &amp; Balance
+                </CardTitle>
+                <CardDescription className="mt-1 text-xs text-muted-foreground">
+                  Check your WhatsApp prepaid balance or add funds via UPI / Card in Meta Billing Hub (Facebook login required).
+                </CardDescription>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    window.open(
+                      'https://business.facebook.com/billing_hub/payment_settings',
+                      '_blank',
+                      'noopener,noreferrer',
+                    )
+                  }
+                  className="border-border text-foreground hover:bg-muted"
+                >
+                  <Wallet className="size-3.5" />
+                  Check Balance
+                  <ExternalLink className="size-3 opacity-70" />
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() =>
+                    window.open(
+                      'https://business.facebook.com/billing_hub/payment_settings',
+                      '_blank',
+                      'noopener,noreferrer',
+                    )
+                  }
+                  className="bg-primary text-primary-foreground hover:bg-primary/90"
+                >
+                  <PlusCircle className="size-3.5" />
+                  Add Balance (UPI)
+                  <ExternalLink className="size-3 opacity-80" />
+                </Button>
+              </div>
+            </div>
+          </CardHeader>
+        </Card>
 
         {/* Registration Status — the "is it actually live?" check.
             Credentials being valid is necessary but not sufficient;
