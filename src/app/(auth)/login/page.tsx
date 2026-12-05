@@ -87,9 +87,9 @@ function LoginPageInner() {
     <div className="relative flex min-h-screen items-center justify-center px-4 py-10">
       <WhatsAppDoodleBackground />
 
-      <Card className="relative z-10 w-full max-w-md rounded-2xl border-border/80 bg-card/95 shadow-xl backdrop-blur-md">
+      <Card className="relative z-10 w-full max-w-md rounded-3xl border border-white/70 bg-card/95 ring-1 ring-inset ring-white/60 shadow-[0_24px_60px_-15px_rgba(16,185,129,0.28),0_14px_30px_-8px_rgba(0,0,0,0.18)] backdrop-blur-md transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_32px_72px_-14px_rgba(16,185,129,0.36),0_20px_38px_-10px_rgba(0,0,0,0.22)] dark:border-white/10 dark:ring-white/10">
         <CardHeader className="items-center space-y-1.5 pb-4 text-center">
-          <div className="mb-2 flex items-center justify-center">
+          <div className="mb-2 flex items-center justify-center drop-shadow-[0_10px_18px_rgba(0,0,0,0.18)] transition-transform duration-300 hover:scale-105">
             <BrandLogo size="xl" priority={true} />
           </div>
           <CardTitle className="text-2xl font-bold tracking-tight text-foreground">
@@ -122,7 +122,7 @@ function LoginPageInner() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
-                  className="h-10 border-input bg-background pl-9 text-foreground placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-primary/20"
+                  className="h-10 border-input bg-background pl-9 text-foreground shadow-xs transition-all duration-200 placeholder:text-muted-foreground hover:border-primary/50 focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-primary/15"
                 />
               </div>
             </div>
@@ -148,7 +148,7 @@ function LoginPageInner() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
-                  className="h-10 border-input bg-background pl-9 text-foreground placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-primary/20"
+                  className="h-10 border-input bg-background pl-9 text-foreground shadow-xs transition-all duration-200 placeholder:text-muted-foreground hover:border-primary/50 focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-primary/15"
                 />
               </div>
             </div>
@@ -156,7 +156,7 @@ function LoginPageInner() {
             <Button
               type="submit"
               disabled={loading}
-              className="mt-1 h-10 w-full bg-primary font-semibold text-primary-foreground shadow-sm hover:bg-primary/90 disabled:opacity-50"
+              className="mt-1 h-10 w-full bg-gradient-to-b from-primary to-emerald-600 font-semibold text-primary-foreground shadow-[0_6px_16px_-4px_rgba(16,185,129,0.55),inset_0_1px_0_rgba(255,255,255,0.3)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_-4px_rgba(16,185,129,0.65)] active:translate-y-0 disabled:opacity-50"
             >
               {loading ? t('signingIn') : t('signIn')}
             </Button>
@@ -174,7 +174,7 @@ function LoginPageInner() {
               variant="outline"
               disabled={loading}
               onClick={handleDemoLogin}
-              className="h-10 w-full border-primary/30 bg-primary/5 font-medium text-foreground hover:bg-primary/10"
+              className="h-10 w-full border-primary/35 bg-primary/5 font-medium text-foreground shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/60 hover:bg-primary/10 hover:shadow-md active:translate-y-0"
             >
               <Eye className="mr-2 h-4 w-4 text-primary" />
               View as Demo
