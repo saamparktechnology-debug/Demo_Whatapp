@@ -33,8 +33,8 @@ export const metadata: Metadata = {
     follow: false,
   },
   icons: {
-    icon: [{ url: withBasePath("/logo.png"), type: "image/png" }],
-    apple: [{ url: withBasePath("/logo.png") }],
+    icon: [{ url: withBasePath("/demo-logo.png"), type: "image/png" }],
+    apple: [{ url: withBasePath("/demo-logo.png") }],
   },
   formatDetection: {
     email: false,

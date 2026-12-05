@@ -28,7 +28,7 @@ export function BrandLogo({
     <div className={cn("inline-flex items-center gap-2.5", className)}>
       <div className="relative flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-transparent">
         <Image
-          src={withBasePath("/logo.png")}
+          src={withBasePath("/demo-logo.png")}
           alt="SAAMPARK Demo Logo"
           width={config.img}
           height={config.img}
