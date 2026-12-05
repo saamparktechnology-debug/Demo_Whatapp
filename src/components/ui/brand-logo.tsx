@@ -26,14 +26,13 @@ export function BrandLogo({
 
   return (
     <div className={cn("inline-flex items-center gap-2.5", className)}>
-      <div className="relative flex shrink-0 items-center justify-center overflow-hidden rounded-xl bg-transparent">
+      <div className="relative flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-transparent">
         <Image
           src={withBasePath("/logo.png")}
-          alt="SAAMPARK Logo"
+          alt="SAAMPARK Demo Logo"
           width={config.img}
           height={config.img}
           priority={priority}
-          style={{ width: "auto", height: "auto" }}
           className="object-contain transition-transform duration-200 hover:scale-105"
         />
       </div>
