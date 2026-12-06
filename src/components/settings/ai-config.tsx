@@ -49,7 +49,7 @@ const KEY_PLACEHOLDER: Record<AiProvider, string> = {
 };
 
 export function AiConfig() {
-  const { accountId, accountRole, profileLoading, isDemo } = useAuth();
+  const { accountId, accountRole, profileLoading, isDemo, loading: authLoading } = useAuth();
   const canEdit = accountRole ? canEditSettings(accountRole) : false;
   const t = useTranslations('Settings.aiConfig');
 
@@ -132,6 +132,7 @@ export function AiConfig() {
   }, [isDemo]);
 
   useEffect(() => {
+    if (authLoading || profileLoading) return;
     if (!accountId || loadedAccountIdRef.current === accountId) return;
     loadedAccountIdRef.current = accountId;
     void fetchConfig();
@@ -152,7 +153,7 @@ export function AiConfig() {
     // older deployment without the endpoint the picker just shows the
     // queue option.
     void fetchAccountMembers().then(setMembers);
-  }, [accountId, fetchConfig, isDemo]);
+  }, [accountId, fetchConfig, isDemo, authLoading, profileLoading]);
 
   // Swap the model default when the provider changes, unless the user
   // typed a custom model.

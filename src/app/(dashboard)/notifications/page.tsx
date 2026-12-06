@@ -20,7 +20,7 @@ const TYPE_ICON: Record<Notification["type"], typeof Bell> = {
 
 export default function NotificationsPage() {
   const router = useRouter();
-  const { accountId, isDemo } = useAuth();
+  const { accountId, isDemo, loading: authLoading } = useAuth();
   const [notifications, setNotifications] = useState<Notification[] | null>(
     null,
   );
@@ -28,7 +28,9 @@ export default function NotificationsPage() {
   const [markingAll, setMarkingAll] = useState(false);
 
   const load = useCallback(async () => {
+    if (authLoading) return;
     if (isDemo) {
+      setError(null);
       setNotifications(DEMO_NOTIFICATIONS);
       return;
     }
@@ -45,7 +47,7 @@ export default function NotificationsPage() {
       return;
     }
     setNotifications((data ?? []) as Notification[]);
-  }, [accountId, isDemo]);
+  }, [accountId, isDemo, authLoading]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -55,7 +57,7 @@ export default function NotificationsPage() {
   // Realtime — new assignments appear without a refresh, and a
   // "mark all read" fired from another tab/device stays in sync here.
   useEffect(() => {
-    if (isDemo) return;
+    if (authLoading || isDemo) return;
     const supabase = createClient();
     const channel = supabase
       .channel("notifications-page")
@@ -89,7 +91,7 @@ export default function NotificationsPage() {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [isDemo]);
+  }, [isDemo, authLoading]);
 
   const markRead = useCallback(
     async (id: string) => {

@@ -62,7 +62,7 @@ const TEMPLATE_ICON: Record<TemplateSlug, typeof Zap> = {
 
 export default function AutomationsPage() {
   const router = useRouter()
-  const { isDemo } = useAuth()
+  const { isDemo, loading: authLoading } = useAuth()
   const canCreate = useCan("send-messages")
   const t = useTranslations("Automations.list")
   const [automations, setAutomations] = useState<Automation[] | null>(null)
@@ -71,7 +71,9 @@ export default function AutomationsPage() {
   const [deleting, setDeleting] = useState(false)
 
   async function load() {
+    if (authLoading) return
     if (isDemo) {
+      setError(null)
       setAutomations(DEMO_AUTOMATIONS)
       return
     }
@@ -91,7 +93,7 @@ export default function AutomationsPage() {
   useEffect(() => {
     load()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isDemo])
+  }, [isDemo, authLoading])
 
   async function toggleActive(a: Automation, next: boolean) {
     // Optimistic flip so the switch feels instant.

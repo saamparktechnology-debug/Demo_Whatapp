@@ -43,7 +43,7 @@ export function AiKnowledgeCard({
   const [saving, setSaving] = useState(false);
   const [reindexing, setReindexing] = useState(false);
   const loadedAccountIdRef = useRef<string | null>(null);
-  const { isDemo } = useAuth();
+  const { isDemo, loading: authLoading, profileLoading } = useAuth();
   const t = useTranslations('Settings.aiKnowledge');
 
   const fetchDocs = useCallback(async () => {
@@ -78,10 +78,11 @@ export function AiKnowledgeCard({
   }, [isDemo]);
 
   useEffect(() => {
+    if (authLoading || profileLoading) return;
     if (!accountId || loadedAccountIdRef.current === accountId) return;
     loadedAccountIdRef.current = accountId;
     void fetchDocs();
-  }, [accountId, fetchDocs]);
+  }, [accountId, fetchDocs, authLoading, profileLoading]);
 
   const openNew = () => {
     setEditing('new');

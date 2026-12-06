@@ -85,7 +85,7 @@ const TEMPLATE_ICONS = {
 
 export default function FlowsPage() {
   const router = useRouter();
-  const { isDemo } = useAuth();
+  const { isDemo, loading: authLoading } = useAuth();
   const canCreate = useCan("send-messages");
   const t = useTranslations("Flows.list");
   const [flows, setFlows] = useState<FlowRow[]>([]);
@@ -96,6 +96,7 @@ export default function FlowsPage() {
   const [templates, setTemplates] = useState<TemplateSummary[]>([]);
 
   useEffect(() => {
+    if (authLoading) return;
     if (isDemo) {
       const now = Date.now();
       queueMicrotask(() => {
@@ -162,7 +163,7 @@ export default function FlowsPage() {
     return () => {
       cancelled = true;
     };
-  }, [isDemo]);
+  }, [isDemo, authLoading]);
 
   async function handleCreate() {
     if (!newName.trim()) return;
