@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
+import { DEMO_NOTIFICATIONS } from "@/lib/auth/demo-data";
 import type { Notification } from "@/types";
 import { Bell, CheckCheck, Loader2, UserPlus } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
@@ -19,7 +20,7 @@ const TYPE_ICON: Record<Notification["type"], typeof Bell> = {
 
 export default function NotificationsPage() {
   const router = useRouter();
-  const { accountId } = useAuth();
+  const { accountId, isDemo } = useAuth();
   const [notifications, setNotifications] = useState<Notification[] | null>(
     null,
   );
@@ -27,6 +28,10 @@ export default function NotificationsPage() {
   const [markingAll, setMarkingAll] = useState(false);
 
   const load = useCallback(async () => {
+    if (isDemo) {
+      setNotifications(DEMO_NOTIFICATIONS);
+      return;
+    }
     if (!accountId) return;
     const supabase = createClient();
     const { data, error: fetchErr } = await supabase
@@ -40,7 +45,7 @@ export default function NotificationsPage() {
       return;
     }
     setNotifications((data ?? []) as Notification[]);
-  }, [accountId]);
+  }, [accountId, isDemo]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -50,6 +55,7 @@ export default function NotificationsPage() {
   // Realtime — new assignments appear without a refresh, and a
   // "mark all read" fired from another tab/device stays in sync here.
   useEffect(() => {
+    if (isDemo) return;
     const supabase = createClient();
     const channel = supabase
       .channel("notifications-page")
@@ -83,7 +89,7 @@ export default function NotificationsPage() {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, []);
+  }, [isDemo]);
 
   const markRead = useCallback(
     async (id: string) => {
@@ -97,6 +103,7 @@ export default function NotificationsPage() {
               : n,
           ) ?? prev,
       );
+      if (isDemo) return;
       const supabase = createClient();
       const { error: updateErr } = await supabase
         .from("notifications")

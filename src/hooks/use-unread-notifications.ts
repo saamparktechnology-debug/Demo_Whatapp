@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { useAuth } from "@/hooks/use-auth";
 import type { Notification } from "@/types";
 
 /**
@@ -13,9 +14,15 @@ import type { Notification } from "@/types";
  * `useTotalUnread` for conversations.
  */
 export function useUnreadNotifications(): number {
+  const { isDemo } = useAuth();
   const [count, setCount] = useState(0);
 
   useEffect(() => {
+    if (isDemo) {
+      queueMicrotask(() => setCount(3));
+      return;
+    }
+
     const supabase = createClient();
     let cancelled = false;
 
@@ -57,7 +64,7 @@ export function useUnreadNotifications(): number {
       cancelled = true;
       supabase.removeChannel(channel);
     };
-  }, []);
+  }, [isDemo]);
 
   return count;
 }

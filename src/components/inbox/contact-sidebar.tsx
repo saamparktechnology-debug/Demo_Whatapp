@@ -29,7 +29,7 @@ export function ContactSidebar({ contact }: ContactSidebarProps) {
   const tSidebar = useTranslations("Inbox.sidebar");
   const tThread = useTranslations("Inbox.messageThread");
 
-  const { accountId } = useAuth();
+  const { accountId, isDemo } = useAuth();
   const [copied, setCopied] = useState(false);
   const [deals, setDeals] = useState<Deal[]>([]);
   const [notes, setNotes] = useState<ContactNote[]>([]);
@@ -39,6 +39,19 @@ export function ContactSidebar({ contact }: ContactSidebarProps) {
 
   const fetchContactData = useCallback(async () => {
     if (!contact) return;
+
+    if (isDemo) {
+      const contactWithTags = contact as Contact & { tags?: Tag[] };
+      setTags(
+        (contactWithTags.tags ?? []).map((t) => ({
+          ...t,
+          contact_tag_id: `demo-ct-${t.id}`,
+        })),
+      );
+      setDeals([]);
+      setNotes([]);
+      return;
+    }
 
     const supabase = createClient();
 
@@ -71,7 +84,7 @@ export function ContactSidebar({ contact }: ContactSidebarProps) {
         }));
       setTags(mapped);
     }
-  }, [contact]);
+  }, [contact, isDemo]);
 
   // Load on contact change. setContactData/setTags run inside async
   // Supabase callbacks, not synchronously in the effect body.
@@ -88,7 +101,7 @@ export function ContactSidebar({ contact }: ContactSidebarProps) {
     // Dep is the whole `contact` object (not `contact?.phone`) so the
     // React Compiler's inference agrees with the manual dep list —
     // fixes the `preserve-manual-memoization` lint error.
-  }, [contact]);
+  }, [contact, isDemo]);
 
   const handleAddNote = useCallback(async () => {
     if (!contact || !newNote.trim()) return;

@@ -50,6 +50,7 @@ export function WhatsAppConfig() {
   const {
     user,
     accountId,
+    isDemo,
     loading: authLoading,
     profileLoading,
     canEditSettings,
@@ -202,8 +203,16 @@ export function WhatsAppConfig() {
     }
     if (loadedAccountIdRef.current === accountId) return;
     loadedAccountIdRef.current = accountId;
+    if (isDemo) {
+      setPhoneNumberId('1029384756');
+      setWabaId('9876543210');
+      setAccessToken(MASKED_TOKEN);
+      setConnectionStatus('connected');
+      setLoading(false);
+      return;
+    }
     fetchConfig(accountId);
-  }, [authLoading, profileLoading, user?.id, accountId, fetchConfig]);
+  }, [authLoading, profileLoading, user?.id, accountId, isDemo, fetchConfig]);
 
   async function handleToggleMirrorMedia(next: boolean) {
     if (!config || !accountId || savingMirror) return;

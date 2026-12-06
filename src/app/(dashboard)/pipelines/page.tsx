@@ -29,6 +29,7 @@ import { toast } from "sonner";
 import { useCan } from "@/hooks/use-can";
 import { useAuth } from "@/hooks/use-auth";
 import { GatedButton } from "@/components/ui/gated-button";
+import { DEMO_DEALS, DEMO_PIPELINE_STAGES, DEMO_PIPELINES } from "@/lib/auth/demo-data";
 import { useTranslations } from "next-intl";
 
 // Pipeline creation is admin-class (settings-tier write under
@@ -50,7 +51,7 @@ export default function PipelinesPage() {
   const supabase = createClient();
   const canEditSettings = useCan("edit-settings");
   const canCreateDeals = useCan("send-messages");
-  const { accountId } = useAuth();
+  const { accountId, isDemo } = useAuth();
 
   const [pipelines, setPipelines] = useState<Pipeline[]>([]);
   const [selectedPipelineId, setSelectedPipelineId] = useState<string>("");
@@ -74,6 +75,7 @@ export default function PipelinesPage() {
   const seedAttempted = useRef(false);
 
   const loadPipelines = useCallback(async () => {
+    if (isDemo) return DEMO_PIPELINES;
     const { data, error } = await supabase
       .from("pipelines")
       .select("*")
@@ -83,10 +85,11 @@ export default function PipelinesPage() {
       return [];
     }
     return data ?? [];
-  }, [supabase]);
+  }, [supabase, isDemo]);
 
   const loadStages = useCallback(
     async (pipelineId: string) => {
+      if (isDemo) return DEMO_PIPELINE_STAGES;
       const { data } = await supabase
         .from("pipeline_stages")
         .select("*")
@@ -94,11 +97,12 @@ export default function PipelinesPage() {
         .order("position");
       return data ?? [];
     },
-    [supabase],
+    [supabase, isDemo],
   );
 
   const loadDeals = useCallback(
     async (pipelineId: string) => {
+      if (isDemo) return DEMO_DEALS;
       const { data } = await supabase
         .from("deals")
         .select("*, contact:contacts(*), assignee:profiles!deals_assigned_to_fkey(*)")
@@ -106,7 +110,7 @@ export default function PipelinesPage() {
         .order("created_at", { ascending: false });
       return (data ?? []) as Deal[];
     },
-    [supabase],
+    [supabase, isDemo],
   );
 
   const seedDefaultPipeline = useCallback(async (): Promise<Pipeline | null> => {

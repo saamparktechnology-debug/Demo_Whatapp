@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 
 import { useTranslations } from "next-intl";
+import { useAuth } from "@/hooks/use-auth";
 import { useCan } from "@/hooks/use-can";
 import { Button } from "@/components/ui/button";
 import { GatedButton } from "@/components/ui/gated-button";
@@ -84,6 +85,7 @@ const TEMPLATE_ICONS = {
 
 export default function FlowsPage() {
   const router = useRouter();
+  const { isDemo } = useAuth();
   const canCreate = useCan("send-messages");
   const t = useTranslations("Flows.list");
   const [flows, setFlows] = useState<FlowRow[]>([]);
@@ -94,6 +96,40 @@ export default function FlowsPage() {
   const [templates, setTemplates] = useState<TemplateSummary[]>([]);
 
   useEffect(() => {
+    if (isDemo) {
+      const now = Date.now();
+      queueMicrotask(() => {
+        setFlows([
+          {
+            id: "demo-flow-1",
+            name: "Lead Qualification Bot",
+            description: "Greets inbound leads, collects company size, and routes to sales.",
+            status: "active",
+            trigger_type: "first_inbound_message",
+            trigger_config: {},
+            execution_count: 89,
+            last_executed_at: new Date(now - 30 * 60_000).toISOString(),
+            created_at: new Date(now - 7 * 86400_000).toISOString(),
+            updated_at: new Date(now - 30 * 60_000).toISOString(),
+          },
+          {
+            id: "demo-flow-2",
+            name: "Order Status Assistant",
+            description: "Responds to 'track' or 'order' keywords with quick status options.",
+            status: "draft",
+            trigger_type: "keyword",
+            trigger_config: { keywords: ["track", "order"] },
+            execution_count: 14,
+            last_executed_at: new Date(now - 20 * 3600_000).toISOString(),
+            created_at: new Date(now - 4 * 86400_000).toISOString(),
+            updated_at: new Date(now - 20 * 3600_000).toISOString(),
+          },
+        ]);
+        setLoading(false);
+      });
+      return;
+    }
+
     let cancelled = false;
     (async () => {
       try {
@@ -126,7 +162,7 @@ export default function FlowsPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [isDemo]);
 
   async function handleCreate() {
     if (!newName.trim()) return;

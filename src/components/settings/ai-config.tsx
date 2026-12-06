@@ -49,7 +49,7 @@ const KEY_PLACEHOLDER: Record<AiProvider, string> = {
 };
 
 export function AiConfig() {
-  const { accountId, accountRole, profileLoading } = useAuth();
+  const { accountId, accountRole, profileLoading, isDemo } = useAuth();
   const canEdit = accountRole ? canEditSettings(accountRole) : false;
   const t = useTranslations('Settings.aiConfig');
 
@@ -83,6 +83,23 @@ export function AiConfig() {
   const loadedAccountIdRef = useRef<string | null>(null);
 
   const fetchConfig = useCallback(async () => {
+    if (isDemo) {
+      setConfigured(true);
+      setProvider('openai');
+      setModel('gpt-4o-mini');
+      setSystemPrompt(
+        'You are a helpful SAAMPARK WhatsApp support assistant. Answer concisely and politely.',
+      );
+      setIsActive(true);
+      setAutoReplyEnabled(false);
+      setMaxPerConversation(3);
+      setHasStoredKey(true);
+      setApiKey(MASKED_KEY);
+      setKeyEdited(false);
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
     try {
       const res = await fetch('/api/ai/config');
@@ -112,17 +129,30 @@ export function AiConfig() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [isDemo]);
 
   useEffect(() => {
     if (!accountId || loadedAccountIdRef.current === accountId) return;
     loadedAccountIdRef.current = accountId;
     void fetchConfig();
+    if (isDemo) {
+      setMembers([
+        {
+          user_id: '00000000-0000-4000-8000-000000000001',
+          full_name: 'Demo User',
+          email: 'demo@saampark.app',
+          avatar_url: null,
+          role: 'admin',
+          joined_at: '2026-01-01T00:00:00Z',
+        },
+      ]);
+      return;
+    }
     // Members populate the handoff-target picker. Best-effort — on an
     // older deployment without the endpoint the picker just shows the
     // queue option.
     void fetchAccountMembers().then(setMembers);
-  }, [accountId, fetchConfig]);
+  }, [accountId, fetchConfig, isDemo]);
 
   // Swap the model default when the provider changes, unless the user
   // typed a custom model.

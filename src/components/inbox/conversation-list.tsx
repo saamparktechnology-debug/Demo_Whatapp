@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { useAuth } from "@/hooks/use-auth";
+import { DEMO_CONVERSATIONS, DEMO_TAGS } from "@/lib/auth/demo-data";
 import {
   CONVERSATION_SELECT,
   matchesContactFilters,
@@ -54,6 +56,7 @@ export function ConversationList({
   resyncToken = 0,
 }: ConversationListProps) {
   const t = useTranslations("Inbox.conversationList");
+  const { isDemo } = useAuth();
   
   const FILTER_OPTIONS: { label: string; value: InboxFilter }[] = useMemo(() => [
     { label: t("filterAll"), value: "all" },
@@ -91,6 +94,14 @@ export function ConversationList({
   });
 
   useEffect(() => {
+    if (isDemo) {
+      queueMicrotask(() => {
+        onConversationsLoadedRef.current(DEMO_CONVERSATIONS);
+        setLoading(false);
+      });
+      return;
+    }
+
     const supabase = createClient();
     let cancelled = false;
 
@@ -124,11 +135,16 @@ export function ConversationList({
     // `resyncToken` is included so the parent can force a refetch when
     // the realtime channel reconnects or the tab regains focus — catches
     // up on any events sent while the WS was disconnected or throttled.
-  }, [resyncToken]);
+  }, [resyncToken, isDemo]);
 
   // Tag definitions for the filter picker — loaded once so labels/colours
   // stay stable regardless of which conversations happen to be loaded.
   useEffect(() => {
+    if (isDemo) {
+      queueMicrotask(() => setTags(DEMO_TAGS));
+      return;
+    }
+
     const supabase = createClient();
     let cancelled = false;
     (async () => {
@@ -138,7 +154,7 @@ export function ConversationList({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [isDemo]);
 
   // Company options are derived from the loaded conversations — there's no
   // separate companies table, and only companies with a live conversation

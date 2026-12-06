@@ -3,6 +3,8 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
+import { DEMO_MESSAGES_BY_CONV } from "@/lib/auth/demo-data";
+import { withBasePath } from "@/lib/base-path";
 import { usePresence } from "@/hooks/use-presence";
 import { PresenceDot } from "@/components/presence/presence-dot";
 import { presenceLabel } from "@/lib/presence";
@@ -146,8 +148,10 @@ const STATUS_OPTIONS: { label: string; value: ConversationStatus; color: string 
  * Defined once at module scope so the two render paths can't drift —
  * if we ever switch the asset, both spots update together.
  */
-const DOODLE_BG_CLASSES =
-  "bg-background bg-[url('/inbox-doodle.svg')] bg-repeat";
+const DOODLE_BG_CLASSES = "bg-background bg-repeat";
+const DOODLE_BG_STYLE = {
+  backgroundImage: `url('${withBasePath("/inbox-doodle.svg")}')`,
+};
 
 export function MessageThread({
   conversation,
@@ -168,7 +172,7 @@ export function MessageThread({
   const tTimer = useTranslations("Inbox.sessionTimer");
   const tQuote = useTranslations("Inbox.replyQuote");
 
-  const { user } = useAuth();
+  const { user, isDemo } = useAuth();
   const { getPresence, getRow, now } = usePresence();
   const [loading, setLoading] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -212,6 +216,7 @@ export function MessageThread({
   // see — today that's just the current user, but the dropdown keeps the
   // shape ready for shared-team workspaces without a refactor.
   useEffect(() => {
+    if (isDemo) return;
     let cancelled = false;
     const supabase = createClient();
     supabase
@@ -229,7 +234,7 @@ export function MessageThread({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [isDemo]);
 
   // 24-hour session timer
   const sessionInfo = useMemo(() => {
@@ -293,6 +298,14 @@ export function MessageThread({
   useEffect(() => {
     if (!conversationId) return;
 
+    if (isDemo) {
+      queueMicrotask(() => {
+        onMessagesLoadedRef.current(DEMO_MESSAGES_BY_CONV[conversationId] ?? []);
+        setLoading(false);
+      });
+      return;
+    }
+
     const supabase = createClient();
     let cancelled = false;
 
@@ -323,15 +336,15 @@ export function MessageThread({
     // the realtime channel reconnects or the tab regains focus —
     // realtime is best-effort and any message events sent while the WS
     // was disconnected or throttled are otherwise lost.
-  }, [conversationId, resyncToken]);
+  }, [conversationId, resyncToken, isDemo]);
 
   // Reactions fetch — pulls the current state from the DB. Kept separate
   // from the channel subscription below so a `resyncToken` bump just
   // refetches the rows without also tearing down and rebuilding the
   // realtime channel.
   useEffect(() => {
-    if (!conversationId) {
-      setReactions([]);
+    if (!conversationId || isDemo) {
+      queueMicrotask(() => setReactions([]));
       return;
     }
     const supabase = createClient();
@@ -353,13 +366,13 @@ export function MessageThread({
     return () => {
       cancelled = true;
     };
-  }, [conversationId, resyncToken]);
+  }, [conversationId, resyncToken, isDemo]);
 
   // Reactions realtime subscription per conversation. Subscribing here
   // (not at the page level) keeps the channel scoped to the visible
   // conversation and avoids cross-conversation chatter on a busy inbox.
   useEffect(() => {
-    if (!conversationId) return;
+    if (!conversationId || isDemo) return;
     const supabase = createClient();
 
     const channel = supabase
@@ -426,13 +439,13 @@ export function MessageThread({
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [conversationId]);
+  }, [conversationId, isDemo]);
 
   // Clear any in-progress reply draft when the active conversation changes —
   // a quote pulled from conversation A shouldn't bleed into conversation B.
   useEffect(() => {
     setReplyTo(null);
-  }, [conversationId]);
+  }, [conversationId, isDemo]);
 
   // Reset the server-side unread_count to 0 whenever an unread count
   // surfaces on the active conversation — covers both (a) opening a
@@ -444,7 +457,7 @@ export function MessageThread({
   // Guarding on hasUnread prevents the eq-update loop: once unread_count
   // is 0 the condition is false, so no further UPDATE is issued.
   useEffect(() => {
-    if (!conversationId || !hasUnread) return;
+    if (!conversationId || !hasUnread || isDemo) return;
     const supabase = createClient();
     supabase
       .from("conversations")
@@ -453,7 +466,7 @@ export function MessageThread({
       .then(({ error }) => {
         if (error) console.error("Failed to reset unread_count:", error);
       });
-  }, [conversationId, hasUnread]);
+  }, [conversationId, hasUnread, isDemo]);
 
   // Auto-scroll to bottom on new messages
   useEffect(() => {
@@ -482,6 +495,11 @@ export function MessageThread({
       };
       onNewMessage(optimisticMsg);
       setReplyTo(null);
+
+      if (isDemo) {
+        onUpdateMessage(tempId, { status: "read" });
+        return;
+      }
 
       try {
         const res = await fetch("/api/whatsapp/send", {
@@ -517,7 +535,7 @@ export function MessageThread({
         onUpdateMessage(tempId, { status: "failed" });
       }
     },
-    [conversation, onNewMessage, onUpdateMessage]
+    [conversation, onNewMessage, onUpdateMessage, isDemo]
   );
 
   const handleSendMedia = useCallback(
@@ -546,6 +564,11 @@ export function MessageThread({
       };
       onNewMessage(optimisticMsg);
       setReplyTo(null);
+
+      if (isDemo) {
+        onUpdateMessage(tempId, { status: "read" });
+        return;
+      }
 
       try {
         const res = await fetch("/api/whatsapp/send", {
@@ -583,7 +606,7 @@ export function MessageThread({
         void deleteAccountMedia(CHAT_MEDIA_BUCKET, payload.path).catch(() => {});
       }
     },
-    [conversation, onNewMessage, onUpdateMessage],
+    [conversation, onNewMessage, onUpdateMessage, isDemo],
   );
 
   const handleSendInteractive = useCallback(
@@ -636,7 +659,7 @@ export function MessageThread({
         onUpdateMessage(tempId, { status: "failed" });
       }
     },
-    [conversation, onNewMessage, onUpdateMessage],
+    [conversation, onNewMessage, onUpdateMessage, isDemo],
   );
 
   const handleStatusChange = useCallback(
@@ -725,7 +748,7 @@ export function MessageThread({
         onUpdateMessage(tempId, { status: "failed" });
       }
     },
-    [conversation, onNewMessage, onUpdateMessage],
+    [conversation, onNewMessage, onUpdateMessage, isDemo],
   );
 
   // Build a quick id → Message map so reply quotes can be rendered without
@@ -865,7 +888,10 @@ export function MessageThread({
   // pattern under the user's eye.
   if (!conversation || !contact) {
     return (
-      <div className={cn("flex flex-1 flex-col items-center justify-center", DOODLE_BG_CLASSES)}>
+      <div
+        className={cn("flex flex-1 flex-col items-center justify-center", DOODLE_BG_CLASSES)}
+        style={DOODLE_BG_STYLE}
+      >
         <div className="flex h-16 w-16 items-center justify-center rounded-full bg-muted">
           <MessageSquare className="h-8 w-8 text-muted-foreground" />
         </div>
@@ -899,7 +925,10 @@ export function MessageThread({
     // clipped and the hover toolbar overlaps the Tags panel. Letting the
     // root shrink lets the bubbles' break-words / max-w caps apply.
     // Issue #257.
-    <div className={cn("flex min-w-0 flex-1 flex-col", DOODLE_BG_CLASSES)}>
+    <div
+      className={cn("flex min-w-0 flex-1 flex-col", DOODLE_BG_CLASSES)}
+      style={DOODLE_BG_STYLE}
+    >
       {/* Header — solid card surface sits on top of the doodle so the
           name/avatar/dropdowns stay legible. */}
       <div className="flex items-center justify-between gap-2 border-b border-border bg-card px-3 py-3 sm:px-4">

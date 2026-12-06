@@ -19,7 +19,9 @@ import {
 } from "lucide-react"
 
 import { createClient } from "@/lib/supabase/client"
+import { useAuth } from "@/hooks/use-auth"
 import { useCan } from "@/hooks/use-can"
+import { DEMO_AUTOMATIONS } from "@/lib/auth/demo-data"
 import { useTranslations } from "next-intl"
 import type { Automation } from "@/types"
 import { Button } from "@/components/ui/button"
@@ -60,6 +62,7 @@ const TEMPLATE_ICON: Record<TemplateSlug, typeof Zap> = {
 
 export default function AutomationsPage() {
   const router = useRouter()
+  const { isDemo } = useAuth()
   const canCreate = useCan("send-messages")
   const t = useTranslations("Automations.list")
   const [automations, setAutomations] = useState<Automation[] | null>(null)
@@ -68,6 +71,10 @@ export default function AutomationsPage() {
   const [deleting, setDeleting] = useState(false)
 
   async function load() {
+    if (isDemo) {
+      setAutomations(DEMO_AUTOMATIONS)
+      return
+    }
     try {
       const supabase = createClient()
       const { data, error: fetchErr } = await supabase
@@ -83,13 +90,18 @@ export default function AutomationsPage() {
 
   useEffect(() => {
     load()
-  }, [])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isDemo])
 
   async function toggleActive(a: Automation, next: boolean) {
     // Optimistic flip so the switch feels instant.
     setAutomations((prev) =>
       prev?.map((x) => (x.id === a.id ? { ...x, is_active: next } : x)) ?? prev,
     )
+    if (isDemo) {
+      toast.success(next ? t("toasts.activated") : t("toasts.paused"))
+      return
+    }
     const res = await fetch(`/api/automations/${a.id}`, {
       method: "PATCH",
       headers: { "content-type": "application/json" },

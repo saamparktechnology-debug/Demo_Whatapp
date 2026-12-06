@@ -50,6 +50,8 @@
     "broadcasts": "브로드캐스트",
     "sms": "SMS",
     "automations": "자동화",
+    "flows": "플로우",
+    "aiAgents": "AI 에이전트",
     "settings": "설정",
     "openMenu": "메뉴 열기",
     "openAccountMenu": "계정 메뉴 열기",

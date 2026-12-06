@@ -15,6 +15,7 @@ import {
   CardDescription,
 } from '@/components/ui/card';
 import { useTranslations } from 'next-intl';
+import { useAuth } from '@/hooks/use-auth';
 
 interface DocSummary {
   id: string;
@@ -42,9 +43,27 @@ export function AiKnowledgeCard({
   const [saving, setSaving] = useState(false);
   const [reindexing, setReindexing] = useState(false);
   const loadedAccountIdRef = useRef<string | null>(null);
+  const { isDemo } = useAuth();
   const t = useTranslations('Settings.aiKnowledge');
 
   const fetchDocs = useCallback(async () => {
+    if (isDemo) {
+      setDocs([
+        {
+          id: 'demo-doc-1',
+          title: 'Pricing & Plans FAQ',
+          updated_at: new Date().toISOString(),
+        },
+        {
+          id: 'demo-doc-2',
+          title: 'Shipping & Return Policy',
+          updated_at: new Date().toISOString(),
+        },
+      ]);
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
     try {
       const res = await fetch('/api/ai/knowledge');
@@ -56,7 +75,7 @@ export function AiKnowledgeCard({
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [isDemo]);
 
   useEffect(() => {
     if (!accountId || loadedAccountIdRef.current === accountId) return;
