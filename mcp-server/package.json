@@ -1,0 +1,48 @@
+{
+  "name": "saampark-whatsapp-mcp",
+  "version": "1.0.0",
+  "description": "Model Context Protocol (MCP) server for SAAMPARK WhatsApp Panel.",
+  "license": "SEE LICENSE IN LICENSE",
+  "author": "Saampark Technology and Research Private Limited",
+  "homepage": "https://demo.saamparktechnology.com/whatsapp",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/saamparktechnology-debug/Demo_Whatapp.git",
+    "directory": "mcp-server"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "wacrm",
+    "whatsapp",
+    "crm",
+    "claude",
+    "ai"
+  ],
+  "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "bin": {
+    "wacrm-mcp": "./dist/index.js"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "dev": "tsc --watch",
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "npm run build"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.18.0",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.0",
+    "typescript": "^5.7.0"
+  }
+}
