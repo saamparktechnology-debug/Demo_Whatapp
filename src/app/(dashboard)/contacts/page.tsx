@@ -40,6 +40,7 @@ import {
   Plus,
   Upload,
   Download,
+  Mail,
   MoreHorizontal,
   Pencil,
   Trash2,
@@ -70,10 +71,16 @@ interface ContactWithTags extends Contact {
 export default function ContactsPage() {
   const t = useTranslations('Contacts.page');
   const supabase = createClient();
-  const { isDemo } = useAuth();
+  const { isDemo, accountId, user } = useAuth();
   const canEdit = useCan('send-messages');
   const canEditSettings = useCan('edit-settings');
   const [exporting, setExporting] = useState(false);
+
+  // Quick Email box state
+  const [quickEmail, setQuickEmail] = useState('');
+  const [quickEmailName, setQuickEmailName] = useState('');
+  const [quickEmailPhone, setQuickEmailPhone] = useState('');
+  const [savingQuickEmail, setSavingQuickEmail] = useState(false);
 
   const [contacts, setContacts] = useState<ContactWithTags[]>([]);
   const [loading, setLoading] = useState(true);
@@ -655,6 +662,111 @@ export default function ContactsPage() {
           </div>
         )}
       </div>
+
+      {/* Quick Email Box */}
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const emailVal = quickEmail.trim().toLowerCase();
+          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal)) {
+            toast.error('Please enter a valid email address');
+            return;
+          }
+          const nameVal = quickEmailName.trim() || emailVal.split('@')[0];
+          const phoneVal = quickEmailPhone.trim();
+
+          if (isDemo) {
+            const newDemoContact: ContactWithTags = {
+              id: `demo-contact-${Date.now()}`,
+              account_id: 'demo-account',
+              user_id: 'demo-user',
+              phone: phoneVal || '—',
+              name: nameVal,
+              email: emailVal,
+              created_at: new Date().toISOString(),
+              updated_at: new Date().toISOString(),
+              tags: [],
+            };
+            setContacts((prev) => [newDemoContact, ...prev]);
+            setTotalCount((prev) => prev + 1);
+            setQuickEmail('');
+            setQuickEmailName('');
+            setQuickEmailPhone('');
+            toast.success('Email contact added');
+            return;
+          }
+
+          if (!accountId || !user) {
+            toast.error('Please sign in to add contacts');
+            return;
+          }
+
+          setSavingQuickEmail(true);
+          try {
+            const { error } = await supabase.from('contacts').insert({
+              account_id: accountId,
+              user_id: user.id,
+              email: emailVal,
+              name: nameVal,
+              phone: phoneVal || emailVal,
+            });
+            if (error) throw error;
+            setQuickEmail('');
+            setQuickEmailName('');
+            setQuickEmailPhone('');
+            toast.success('Email contact added');
+            setPage(0);
+            // Trigger reload via search toggle or reload
+            window.location.reload();
+          } catch (err) {
+            toast.error(
+              err instanceof Error ? err.message : 'Failed to add email contact',
+            );
+          } finally {
+            setSavingQuickEmail(false);
+          }
+        }}
+        className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 rounded-lg border border-border bg-card p-3"
+      >
+        <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground shrink-0">
+          <Mail className="size-4 text-primary" />
+          <span>Add Email Contact</span>
+        </div>
+        <Input
+          type="email"
+          value={quickEmail}
+          onChange={(e) => setQuickEmail(e.target.value)}
+          placeholder="Email address (e.g. client@company.com)"
+          className="h-9 bg-background border-border sm:flex-1"
+        />
+        <Input
+          value={quickEmailName}
+          onChange={(e) => setQuickEmailName(e.target.value)}
+          placeholder="Name (optional)"
+          className="h-9 bg-background border-border sm:w-44"
+        />
+        <Input
+          value={quickEmailPhone}
+          onChange={(e) => setQuickEmailPhone(e.target.value)}
+          placeholder="Phone (optional)"
+          className="h-9 bg-background border-border sm:w-40"
+        />
+        <GatedButton
+          type="submit"
+          size="sm"
+          canAct={canEdit}
+          gateReason="add contacts"
+          disabled={savingQuickEmail || !quickEmail.trim()}
+          className="h-9 shrink-0"
+        >
+          {savingQuickEmail ? (
+            <Loader2 className="size-4 animate-spin" />
+          ) : (
+            <Plus className="size-4" />
+          )}
+          Add Email
+        </GatedButton>
+      </form>
 
       {/* Bulk action bar */}
       {selected.size > 0 && (

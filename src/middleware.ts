@@ -71,7 +71,7 @@ export async function middleware(request: NextRequest) {
 
   // Protected pages - redirect to login if not authenticated (unless demo mode is active)
   const isDemo = request.cookies.get('saampark_demo')?.value === '1'
-  const protectedPaths = ['/dashboard', '/inbox', '/contacts', '/pipelines', '/broadcasts', '/sms', '/automations', '/flows', '/agents', '/notifications', '/settings']
+  const protectedPaths = ['/dashboard', '/inbox', '/contacts', '/pipelines', '/broadcasts', '/sms', '/email', '/automations', '/flows', '/agents', '/notifications', '/settings']
   if (!user && !isDemo && protectedPaths.some(path => request.nextUrl.pathname.startsWith(path))) {
     const url = request.nextUrl.clone()
     url.pathname = '/login'
