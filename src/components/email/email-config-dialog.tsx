@@ -7,7 +7,7 @@ import {
   EMAIL_PROVIDER_LIST,
   EMAIL_PROVIDER_PRESETS,
   type EmailProviderId,
-} from '@/lib/email/providers';
+} from '@/lib/email/provider-presets';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,

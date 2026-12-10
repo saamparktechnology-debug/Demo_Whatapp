@@ -23,7 +23,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { useCan } from '@/hooks/use-can';
 import { Tag } from '@/types';
 import { exportEmailsToCsv, parseEmailCsv } from '@/lib/email/csv';
-import { EMAIL_PROVIDER_PRESETS } from '@/lib/email/providers';
+import { EMAIL_PROVIDER_PRESETS } from '@/lib/email/provider-presets';
 import { Button } from '@/components/ui/button';
 import { GatedButton } from '@/components/ui/gated-button';
 import { Input } from '@/components/ui/input';
